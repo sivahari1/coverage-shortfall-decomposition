@@ -49,6 +49,7 @@ python scripts/run_abide.py --seeds 10 --features tangent --atlas cc400   # seco
 python scripts/run_simulation.py --seeds 5                                # three shift regimes
 python scripts/make_report.py                                             # results/report.md
 python scripts/make_figures.py --seeds 10                                 # figures/*.png, *.pdf
+python scripts/extra_analyses.py --seeds 10                               # pilot size, cross-site tests, class coverage
 ```
 
 Each ABIDE run takes about 1 to 2 hours on a standard Colab CPU for CC200, and longer for CC400.
@@ -101,7 +102,7 @@ csd/
   core.py      features, LAC score, weighted thresholds, density ratios, classifier
   loso.py      leave-one-site-out loop, CSD, estimators, bootstrap intervals, summaries
   data.py      ABIDE I loader (nilearn) and multi-site simulator
-scripts/       command-line entry points
+scripts/       command-line entry points (run, simulate, report, figures, follow-up analyses)
 notebooks/     Colab notebook for the full benchmark
 tests/         identity, validity and threshold tests
 ```
