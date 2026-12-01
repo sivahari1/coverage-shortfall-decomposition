@@ -38,7 +38,7 @@ This runs the whole pipeline on simulated multi-site data and should end with `m
 
 ## Reproduce the ABIDE I benchmark
 
-The ABIDE I data (Preprocessed Connectomes Project, C-PAC pipeline, band-pass filtered, no global signal regression) are downloaded automatically by nilearn on first use, a few hundred MB per atlas. Internet access is required, so Google Colab is the easiest option: open `notebooks/csd_abide_colab.ipynb`, set your repository URL in the first cell, and run all cells.
+The ABIDE I data (Preprocessed Connectomes Project, C-PAC pipeline, band-pass filtered, no global signal regression) are downloaded automatically by nilearn on first use, a few hundred MB per atlas. Internet access is required, so Google Colab is the easiest option: open `notebooks/csd_abide_colab.ipynb` and run all cells.
 
 On your own machine:
 
