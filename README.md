@@ -20,7 +20,7 @@ The split is an algebraic identity, so it holds to machine precision. CSD report
 ## Install
 
 ```bash
-git clone https://github.com/<your-username>/coverage-shortfall-decomposition.git
+git clone https://github.com/sivahari1/coverage-shortfall-decomposition.git
 cd coverage-shortfall-decomposition
 pip install -e ".[test]"
 pytest -q            # 7 tests, about 2 seconds
