@@ -1,4 +1,4 @@
-"""Result figures from results/ (PNG at 400 dpi and vector PDF, written to figures/).
+"""Black-and-white result figures from results/ (PNG at 400 dpi and vector PDF, written to figures/).
 
 python scripts/make_figures.py [--results results] [--seeds 10]
 
@@ -25,8 +25,10 @@ LAB = {"split": "Split CP", "wcp_full": "Weighted, full", "wcp_full_clip": "Weig
        "wcp_score": "Weighted on logit", "wcp_tangent": "Weighted on logit + 2 PCs"}
 ESS = {"split": "n_cal", "wcp_full": "ess_full", "wcp_full_clip": "ess_full_clip",
        "wcp_score": "ess_score", "wcp_tangent": "ess_tangent"}
-COL = {"split": "#4D4D4D", "wcp_full": "#C0392B", "wcp_full_clip": "#E69F00",
-       "wcp_score": "#0072B2", "wcp_tangent": "#5B2C83"}
+# Black and white only: methods differ by marker shape, feature types by open/filled markers.
+MARK = {"split": "h", "wcp_full": "s", "wcp_full_clip": "D", "wcp_score": "^", "wcp_tangent": "v"}
+plt.rcParams.update({"hatch.linewidth": 0.8, "axes.edgecolor": "black", "text.color": "black",
+                     "axes.labelcolor": "black", "xtick.color": "black", "ytick.color": "black"})
 
 
 def save(fig, out, name):
@@ -45,12 +47,17 @@ def site_decomposition(R, out, tag):
     c = ci[(ci.method == "split") & (ci.eta == "platt")].sort_values("coverage")
     x = np.arange(len(c))
     fig, ax = plt.subplots(figsize=(8, 3.6))
-    ax.bar(x - 0.2, c.covariate_term, 0.4, color="#4C78A8", capsize=2,
-           yerr=[c.covariate_term - c.covt_lo, c.covt_hi - c.covariate_term], label="Covariate term (weighting can fix)")
-    ax.bar(x + 0.2, c.cal_term, 0.4, color="#E45756", capsize=2,
-           yerr=[c.cal_term - c.cal_lo, c.cal_hi - c.cal_term], label="Calibration term (weighting cannot fix)")
-    ax.plot(x, c.coverage - (1 - ALPHA), "ko", ms=4, label="Coverage minus target")
-    ax.axhline(0, color="grey", lw=0.8)
+    eb = dict(ecolor="black", elinewidth=0.9, capsize=2)
+    ax.bar(x - 0.2, c.covariate_term, 0.4, facecolor="white", edgecolor="black", hatch="////", lw=0.8,
+           yerr=[c.covariate_term - c.covt_lo, c.covt_hi - c.covariate_term], error_kw=eb,
+           label="Covariate term (weighting can fix)")
+    ax.bar(x + 0.2, c.cal_term, 0.4, facecolor="#8C8C8C", edgecolor="black", lw=0.8,
+           yerr=[c.cal_term - c.cal_lo, c.cal_hi - c.cal_term], error_kw=eb,
+           label="Calibration term (weighting cannot fix)")
+    ax.plot(x, c.coverage - (1 - ALPHA), "ko", ms=4.5, label="Coverage minus target")
+    ax.axhline(0, color="black", lw=0.8)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
     ax.set_xticks(x, c.site, rotation=60, ha="right", fontsize=8)
     ax.set_ylabel("Contribution to coverage")
     ax.legend(fontsize=7, loc="lower right", frameon=False)
@@ -58,8 +65,8 @@ def site_decomposition(R, out, tag):
 
 
 def ess_vs_worst_site(R, out, seeds):
-    tags = [(f"abide_cc200_edges_{seeds}seeds", "o", "Fisher-z edges"),
-            (f"abide_cc200_tangent_{seeds}seeds", "s", "Tangent space")]
+    tags = [(f"abide_cc200_edges_{seeds}seeds", "open", "Fisher-z edges"),
+            (f"abide_cc200_tangent_{seeds}seeds", "filled", "Tangent space")]
     if not all(os.path.exists(os.path.join(R, f"{t}_summary.csv")) for t, _, _ in tags):
         return print("skip ess_vs_worst_site: needs both CC200 edge and tangent runs")
     fig, ax = plt.subplots(figsize=(6.6, 4.2))
@@ -69,19 +76,22 @@ def ess_vs_worst_site(R, out, seeds):
         sm = pd.read_csv(os.path.join(R, f"{tag}_summary.csv"), index_col=0)
         for m in LAB:
             xv, yv = d[ESS[m]].mean(), sm.loc[m, "worst_site"]
-            ax.errorbar(xv, yv, yerr=sm.loc[m, "worst_site_sd"], fmt=mk, color=COL[m],
-                        mfc=COL[m] if mk == "s" else "white", mew=1.6, ms=7, capsize=2, lw=1)
+            ax.errorbar(xv, yv, yerr=sm.loc[m, "worst_site_sd"], fmt=MARK[m], color="black",
+                        mfc="black" if mk == "filled" else "white", mew=1.3, ms=7, capsize=2, lw=0.9)
             pts[(tag, m)] = (xv, yv)
     (x0, y0), (x1, y1) = pts[(tags[0][0], "wcp_full")], pts[(tags[1][0], "wcp_full")]
     ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
-                arrowprops=dict(arrowstyle="->", color="#C0392B", lw=1.2, ls="--"))
-    ax.axhline(1 - ALPHA, color="#999", lw=0.8, ls=":")
+                arrowprops=dict(arrowstyle="->", color="black", lw=1.1, ls="--"))
+    ax.text(x0 * 1.12, y0 - 0.02, "Full weighting, edges", fontsize=8.5, va="top")
+    ax.text(x1, y1 + 0.075, "Full weighting,\ntangent space", fontsize=8.5, ha="center", va="bottom")
+    ax.axhline(1 - ALPHA, color="black", lw=0.8, ls=":")
+    ax.text(x0, 1 - ALPHA + 0.008, "target", fontsize=8)
     ax.set_xscale("log")
     ax.set_xlabel("Effective calibration sample size (log scale)")
     ax.set_ylabel("Worst-site coverage (mean ± sd over seeds)")
-    h = [Line2D([], [], marker="o", ls="", mfc="white", mec="k", mew=1.6, label="Fisher-z edges"),
-         Line2D([], [], marker="s", ls="", color="k", label="Tangent space")]
-    h += [Line2D([], [], marker="s", ls="", color=COL[m], label=LAB[m]) for m in LAB]
+    h = [Line2D([], [], marker="o", ls="", mfc="white", mec="k", mew=1.3, label="Open: Fisher-z edges"),
+         Line2D([], [], marker="o", ls="", color="k", label="Filled: tangent space")]
+    h += [Line2D([], [], marker=MARK[m], ls="", mfc="white", mec="k", mew=1.3, label=LAB[m]) for m in LAB]
     ax.legend(handles=h, fontsize=8.5, loc="lower right", frameon=False, ncol=2)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -95,17 +105,21 @@ def eta_robustness(R, out, seeds):
     cfg = [(t, lab) for t, lab in cfg if os.path.exists(os.path.join(R, f"{t}_shortfall_shares.csv"))]
     if not cfg:
         return print("skip eta_robustness: no shortfall_shares files")
-    est = [("platt", "Platt", "#0072B2"), ("isotonic", "Isotonic", "#E69F00"), ("binned", "Binned", "#009E73")]
+    est = [("platt", "Platt", ("white", "")), ("isotonic", "Isotonic", ("#BDBDBD", "///")),
+           ("binned", "Binned", ("#595959", ""))]
     fig, ax = plt.subplots(figsize=(6.6, 4.0))
     w, x = 0.25, np.arange(len(cfg))
     for k, (e, lab, c) in enumerate(est):
         vals = [pd.read_csv(os.path.join(R, f"{t}_shortfall_shares.csv"))
                 .query("method == 'split' and eta == @e").cal_share.item() for t, _ in cfg]
-        ax.bar(x + (k - 1) * w, vals, w * 0.92, color=c, label=lab)
+        ax.bar(x + (k - 1) * w, vals, w * 0.92, facecolor=c[0], hatch=c[1], edgecolor="black", lw=0.8, label=lab)
         for xi, v in zip(x + (k - 1) * w, vals):
             ax.text(xi, v + 0.02, f"{v:.2f}", ha="center", fontsize=8.5)
-    ax.axhline(1.0, color="#666", lw=0.8, ls="--")
-    ax.axhline(0.5, color="#C0392B", lw=0.8, ls=":")
+    ax.axhline(1.0, color="black", lw=0.8, ls="--")
+    ax.axhline(0.5, color="black", lw=0.8, ls=":")
+    ax.set_xlim(-0.5, len(cfg) - 0.5 + 0.55)
+    ax.text(len(cfg) - 0.45, 1.01, "whole\nshortfall", fontsize=8, va="bottom")
+    ax.text(len(cfg) - 0.45, 0.51, "majority", fontsize=8, va="bottom")
     ax.set_xticks(x, [lab for _, lab in cfg])
     ax.set_ylim(0, 1.2)
     ax.set_ylabel("Calibration share of shortfall\n(split CP, sites below target)")
