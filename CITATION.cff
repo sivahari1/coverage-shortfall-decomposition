@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Coverage Shortfall Decomposition (CSD): conformal prediction under multi-site shift"
+type: software
+version: 1.0.0
+license: MIT
+authors:
+  - family-names: Jeevakala
+    given-names: Siva Ramakrishna
+    orcid: "https://orcid.org/0000-0003-0673-055X"
+    affiliation: "G. Pulla Reddy Engineering College (Autonomous), Kurnool, India"
+keywords:
+  - conformal prediction
+  - domain shift
+  - importance weighting
+  - uncertainty quantification
+  - functional connectivity
+  - ABIDE
