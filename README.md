@@ -54,6 +54,26 @@ python scripts/extra_analyses.py --seeds 10                               # pilo
 
 Each ABIDE run takes about 1 to 2 hours on a standard Colab CPU for CC200, and longer for CC400.
 
+### Extensions
+
+Three follow-up analyses on the main configuration. In Colab, open `notebooks/csd_extensions_colab.ipynb` and run all cells. On your own machine:
+
+```bash
+python scripts/run_abide.py --seeds 10 --atlas cc200 --sensitivity --fewlabel   # PCs/caps grid, few-label calibration
+python scripts/run_abide.py --seeds 10 --atlas cc200 --classifier svm           # linear SVM
+python scripts/run_abide.py --seeds 10 --atlas cc200 --classifier gb            # gradient boosting
+python scripts/report_extensions.py --seeds 10                                  # results/ext_*.csv, figures/fewlabel.*
+```
+
+| Option | What it adds |
+| --- | --- |
+| `--classifier svm` | Linear SVM with sigmoid-calibrated probabilities (3-fold), C chosen by inner cross-validated log-likelihood |
+| `--classifier gb` | Histogram gradient boosting on 100 principal components of the training-fold features |
+| `--sensitivity` | Methods `wcp_full_pc10`, `wcp_full_pc20`, `wcp_full_pc100` (number of components in the domain classifier) and `wcp_full_clip5`, `wcp_full_clip20` (weight cap) |
+| `--fewlabel` | For k = 10, 20, 30 labelled target subjects (5 random draws per site and seed), coverage on the rest of the site for: split and `wcp_full` (no target labels), `site_only` (calibration on the k subjects), `pooled` (training-site calibration plus the k subjects) and `upweighted` (as pooled, with the k subjects carrying the same total weight as the training-site calibration set). Written to `<tag>_fewlabel.csv` |
+
+Runs with these options get a suffix (`_svm`, `_gb`, `_ext`) so they never overwrite the main results. With the defaults, the main six methods give exactly the same output as version 1.1.0.
+
 ### Outputs
 
 Each run writes seven CSV files to `results/`, named `abide_<atlas>_<features>_<seeds>seeds_<table>.csv`:
@@ -99,11 +119,11 @@ For other data types, compute the per-subject quantities in `csd/loso.py::run_fo
 
 ```
 csd/
-  core.py      features, LAC score, weighted thresholds, density ratios, classifier
+  core.py      features, LAC score, weighted thresholds, density ratios, classifiers
   loso.py      leave-one-site-out loop, CSD, estimators, bootstrap intervals, summaries
   data.py      ABIDE I loader (nilearn) and multi-site simulator
 scripts/       command-line entry points (run, simulate, report, figures, follow-up analyses)
-notebooks/     Colab notebook for the full benchmark
+notebooks/     Colab notebooks for the full benchmark and the extensions
 tests/         identity, validity and threshold tests
 ```
 

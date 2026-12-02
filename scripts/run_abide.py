@@ -7,8 +7,13 @@ python scripts/run_abide.py --seeds 10 --features edges   --atlas cc200
 python scripts/run_abide.py --seeds 10 --features tangent --atlas cc400
 python scripts/run_abide.py --seeds 2  --features tangent --atlas sim    # quick check, no download
 
+Extensions (main configuration):
+python scripts/run_abide.py --seeds 10 --sensitivity --fewlabel        # PCs/caps grid + few-label calibration
+python scripts/run_abide.py --seeds 10 --classifier svm                # linear SVM
+python scripts/run_abide.py --seeds 10 --classifier gb                 # gradient boosting
+
 Writes seven CSV files per run to --out (default: results/), named
-abide_<atlas>_<features>_<seeds>seeds_<table>.csv.
+abide_<atlas>_<features>_<seeds>seeds[_<classifier>][_ext]_<table>.csv.
 """
 import argparse
 import os
@@ -28,6 +33,12 @@ def main():
     ap.add_argument("--atlas", choices=["cc200", "cc400", "sim"], default="cc200",
                     help="ABIDE parcellation, or 'sim' for simulated data")
     ap.add_argument("--alpha", type=float, default=0.1, help="miscoverage level (default 0.1)")
+    ap.add_argument("--classifier", choices=["logreg", "svm", "gb"], default="logreg")
+    ap.add_argument("--sensitivity", action="store_true",
+                    help="add full weighting with 10, 20, 100 PCs and weight caps of 5x and 20x")
+    ap.add_argument("--fewlabel", action="store_true",
+                    help="add few-label site calibration with k = 10, 20, 30 labelled target subjects")
+    ap.add_argument("--fewlabel-reps", type=int, default=5)
     ap.add_argument("--data-dir", default="./abide", help="where nilearn stores ABIDE")
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
@@ -39,11 +50,21 @@ def main():
         corr, y, site, _ = load_abide(args.atlas, data_dir=args.data_dir)
 
     t0 = time.time()
-    subj, diag = run_loso(corr, y, site, seeds=range(args.seeds), alpha=args.alpha, feat=args.features)
+    kw = dict(classifier=args.classifier)
+    if args.sensitivity:
+        kw.update(extra_pcs=(10, 20, 100), extra_clips=(5, 20))
+    if args.fewlabel:
+        kw.update(fewlabel_ks=(10, 20, 30), fewlabel_reps=args.fewlabel_reps)
+    res = run_loso(corr, y, site, seeds=range(args.seeds), alpha=args.alpha, feat=args.features, **kw)
+    subj, diag = res[0], res[1]
     print(f"done in {(time.time() - t0) / 60:.1f} min")
 
     os.makedirs(args.out, exist_ok=True)
     tag = f"abide_{args.atlas}_{args.features}_{args.seeds}seeds"
+    if args.classifier != "logreg":
+        tag += f"_{args.classifier}"
+    if args.sensitivity or args.fewlabel:
+        tag += "_ext"
     out = lambda name: os.path.join(args.out, f"{tag}_{name}.csv")
 
     dec = pd.concat([decompose(subj, alpha=args.alpha, est=e) for e in ETA_NAMES], ignore_index=True)
@@ -59,12 +80,14 @@ def main():
     sh.to_csv(out("shortfall_shares"), index=False)
     cis.to_csv(out("site_ci"), index=False)
     class_coverage(subj).to_csv(out("class_coverage"), index=False)
+    if args.fewlabel:
+        res[2].to_csv(out("fewlabel"), index=False)
 
     pd.set_option("display.width", 250)
     print("\nSUMMARY (mean over seeds; *_sd columns in the CSV)")
     print(sm[["marginal", "worst_site", "worst_site_class", "gap", "abstain", "empty"]].round(3))
     print("\nEffective calibration sample size (mean over seeds and sites)")
-    print(diag[["n_cal", "ess_full", "ess_full_clip", "ess_score", "ess_tangent", "auc"]].mean().round(2))
+    print(diag[[c for c in diag.columns if c.startswith("ess") or c in ("n_cal", "auc")]].mean().round(2))
     print("\nShortfall shares by calibration estimator (sites below target)")
     print(sh.round(3).to_string(index=False))
     print("\nmax identity error:", dec.identity_err.abs().max())

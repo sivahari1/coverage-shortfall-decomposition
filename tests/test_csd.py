@@ -65,3 +65,21 @@ def test_tangent_reference_maps_to_zero():
     ref_mat = np.linalg.inv(ref @ ref)
     ref_corr = (ref_mat - 1e-3 * np.eye(10)) / (1 - 1e-3)
     assert np.abs(ts.transform(ref_corr[None])).max() < 1e-8
+
+
+def test_extensions_run_and_keep_main_methods():
+    """Classifier choice, sensitivity variants and few-label calibration all run,
+    and the main six methods are unchanged by the extra options."""
+    from csd.loso import FEWLABEL_METHODS, METHODS, run_fold
+    corr, y, site, _ = simulate_sites(n_sites=4, R=10, seed=2)
+    base, _ = run_fold(corr, y, site, 1, seed=0)
+    ext, info = run_fold(corr, y, site, 1, seed=0, extra_pcs=(10,), extra_clips=(5,), fewlabel_ks=(10,))
+    assert {"wcp_full_pc10", "wcp_full_clip5"} <= set(ext.method)
+    main = ext[ext.method.isin(METHODS)].reset_index(drop=True)
+    assert main.equals(base)
+    fl = info["fewlabel"]
+    assert set(fl.method) == set(FEWLABEL_METHODS)
+    assert fl.coverage.between(0, 1).all()
+    for clf in ("svm", "gb"):
+        d, _ = run_fold(corr, y, site, 1, seed=0, classifier=clf)
+        assert set(d.method) == set(METHODS)

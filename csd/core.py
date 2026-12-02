@@ -139,6 +139,57 @@ def fit_classifier(X, y, groups, Cs=(1e-3, 1e-2, 1e-1, 1.0), seed=0):
     return scaler, model, best
 
 
+CLASSIFIERS = ("logreg", "svm", "gb")
+
+
+def _logit(p):
+    p = np.clip(p, 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def fit_scorer(kind, X, y, groups, seed=0):
+    """Fit a classifier on training data and return (scaler, score_fn, tuning_info).
+
+    score_fn(X) returns the logit Z used by every conformal method.
+      logreg : L2 logistic regression, C by inner CV (the paper's main classifier)
+      svm    : linear SVM, probabilities by sigmoid calibration (3-fold), C by inner CV
+      gb     : histogram gradient boosting on 100 principal components of the features
+    The scaler is fitted on the training data in every case and is reused for the
+    principal components of the full-connectome weights.
+    """
+    if kind == "logreg":
+        scaler, model, C = fit_classifier(X, y, groups, seed=seed)
+        return scaler, (lambda Xn: model.decision_function(scaler.transform(Xn))), C
+    scaler = StandardScaler().fit(X)
+    Xs = scaler.transform(X)
+    if kind == "svm":
+        from sklearn.calibration import CalibratedClassifierCV
+        from sklearn.svm import LinearSVC
+        make = lambda C: CalibratedClassifierCV(LinearSVC(C=C, max_iter=20000), method="sigmoid", cv=3)
+        Cs = (1e-4, 1e-3, 1e-2, 1e-1)
+        best, best_ll = Cs[0], -np.inf
+        skf = StratifiedKFold(3, shuffle=True, random_state=seed)
+        for C in Cs:
+            ll = 0.0
+            for tr, va in skf.split(Xs, y):
+                pr = np.clip(make(C).fit(Xs[tr], y[tr]).predict_proba(Xs[va])[:, 1], 1e-6, 1 - 1e-6)
+                ll += np.sum(y[va] * np.log(pr) + (1 - y[va]) * np.log(1 - pr))
+            if ll > best_ll:
+                best, best_ll = C, ll
+        model = make(best).fit(Xs, y)
+        return scaler, (lambda Xn: _logit(model.predict_proba(scaler.transform(Xn))[:, 1])), best
+    if kind == "gb":
+        from sklearn.decomposition import PCA
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        pca = PCA(n_components=min(100, len(y) - 1, Xs.shape[1]), random_state=seed).fit(Xs)
+        model = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_leaf_nodes=15,
+                                               l2_regularization=1.0, early_stopping=False,
+                                               random_state=seed).fit(pca.transform(Xs), y)
+        score = lambda Xn: _logit(model.predict_proba(pca.transform(scaler.transform(Xn)))[:, 1])
+        return scaler, score, np.nan
+    raise ValueError(f"unknown classifier {kind!r}; choose from {CLASSIFIERS}")
+
+
 # ---------------------------------------------------------------- diagnostics
 
 def calibration_discrepancy(z_src, y_src, z_tgt, y_tgt, n_bins=5):
