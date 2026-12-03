@@ -83,6 +83,10 @@ def fewlabel_table(R, base):
         print("skip few-label (no _ext_fewlabel file)")
         return pd.DataFrame()
     fl = pd.read_csv(path)
+    # compare k values on the same sites: keep sites large enough for every k
+    common = set.intersection(*(set(fl[fl.k == k].site) for k in fl.k.unique()))
+    print(f"few-label: {len(common)} sites have enough subjects for every k: {sorted(common)}")
+    fl = fl[fl.site.isin(common)]
     rows = []
     for (k, m), g in fl.groupby(["k", "method"]):
         per_draw = g.groupby(["seed", "rep"]).apply(
